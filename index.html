@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agile Learning Lab</title>
+<meta name="claude:search" content="An interactive learning lab for the Kanban Foundation and Practitioner course. Learners read concept cards, run a flow simulator with WIP limits and a cumulative flow diagram, match Kanban card types, use takt time and Kanban-count calculators, audit a Kamishibai board and take a quiz. It looks like a team whiteboard with coloured sticky notes, like a classroom Kanban board.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical classroom coach, clear and encouraging
+   IDEA: the team whiteboard: a Kanban board covered in sticky notes and marker
+   PICTURE: the live Flow Lab board, the concept card wall, the Kamishibai T-cards
+   COLOUR: whiteboard white ground, marker blue ink, sticky-note yellow, blocker red
+   TYPE: Archivo for interface and headings, Kalam (marker hand) on sticky notes only; LAYOUT: header, tab rail, one tool per view */
+:root{color-scheme:light dark;--bg:light-dark(#f7f6f2,#11141b);--panel:light-dark(#ffffff,#1a1e28);--ink:light-dark(#1b1d24,#eceef3);--mute:light-dark(#5c6070,#a3a8b8);--line:light-dark(#dcd9d0,#2c3242);--blue:light-dark(#1d3fbf,#7f9bff);--blueSoft:light-dark(#e6ebff,#1f2a52);--yellow:#ffd84a;--red:light-dark(#d92f3a,#ff6b73);--green:light-dark(#1d8a4e,#4fd08a);--paper:#1b1d24}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h2{font-size:clamp(26px,3.4vw,36px);font-weight:800}h3{font-size:19px;font-weight:600}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);padding:0 16px;transition:transform .08s,background-color .15s,border-color .15s,box-shadow .15s;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:hover{border-color:var(--blue)}button:active{transform:scale(.96)}
+.btn-main:hover{filter:brightness(1.12)}.btn-main.running{background:var(--red);border-color:var(--red);box-shadow:0 0 0 4px color-mix(in srgb,var(--red) 25%,transparent)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn-main{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+input,select{min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);padding:0 12px;width:100%}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
+.muted{color:var(--mute)}.small{font-size:14px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--blue);color:#fff}
+.hd{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:18px max(4vw,16px);max-width:1240px;margin:0 auto}
+.logo{display:grid;grid-template-columns:repeat(3,10px);gap:3px}.logo i{height:22px;border-radius:2px;background:var(--yellow)}.logo i:nth-child(2){height:14px;background:#fff}.logo i:nth-child(3){height:18px;background:#9fd3ff}
+.hd h1{font-size:22px;font-weight:800;margin:0}.hd p{margin:0;opacity:.85;font-size:14px}
+.mod{margin-left:auto;display:none;gap:8px;align-items:center}.mod select{background:#fff;color:#1b1d24;width:auto}
+nav{background:var(--panel);border-bottom:1.5px solid var(--line);position:sticky;top:0;z-index:5}
+.tabs{display:flex;gap:4px;max-width:1240px;margin:0 auto;padding:6px max(4vw,16px);overflow-x:auto}
+.tabs a{flex:none;text-decoration:none;color:var(--mute);font-weight:600;padding:10px 14px;border-radius:9px;white-space:nowrap}
+.tabs a[aria-current=page]{background:var(--blueSoft);color:var(--blue)}
+</style>
+<header><div class="hd">
+  <div class="logo" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div><h1 id="appTitle">Kanban Learning Lab</h1><p id="appTag">Foundation and Practitioner: explore, simulate, practise</p></div>
+  <label class="mod" id="modWrap"><span>Module</span><select id="modSel"></select></label>
+</div></header>
+<nav aria-label="Sections"><div class="tabs" id="tabs"></div></nav>
+
+<main id="app"><div class="band"><p class="muted">Loading the lab…</p></div></main>
+
+<style>
+/* Learn */
+.learn{display:grid;grid-template-columns:290px minmax(0,1fr);gap:28px;align-items:start}
+.side{position:sticky;top:70px;max-height:calc(100vh - 90px);overflow:auto;padding-right:4px}
+.side h3{font-size:13px;color:var(--mute);margin:18px 0 6px;font-weight:600}
+.side button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:6px 10px;min-height:40px;font-size:15px}
+.side button[aria-current=true]{background:var(--blueSoft);color:var(--blue);font-weight:600}
+.dot{flex:none;width:12px;height:12px;border-radius:3px;border:1.5px solid var(--line)}.dot.ok{background:var(--green);border-color:var(--green)}
+.prog{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:6px 0 2px}.prog b{display:block;height:100%;background:var(--green)}
+.topic{background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:clamp(20px,3vw,36px)}
+.topic .part{display:inline-block;font-size:13px;font-weight:600;color:var(--blue);margin-bottom:6px}
+.topic .lead{font-size:18px;color:var(--mute);max-width:68ch}
+.topic p,.topic li{max-width:70ch}
+.topic table{border-collapse:collapse;width:100%;margin:14px 0;font-size:15px}
+.topic th,.topic td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
+.topic th{font-weight:600;background:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+.chip{background:var(--yellow);color:var(--paper);font-family:Kalam,cursive;font-size:16px;padding:4px 12px;border-radius:3px;box-shadow:0 2px 0 rgba(0,0,0,.12)}
+.xtra{display:inline-block;font-size:12px;font-weight:600;color:var(--mute);border:1px solid var(--line);border-radius:20px;padding:0 8px;margin-left:6px;vertical-align:2px}
+.tip{border-left:4px solid var(--blue);background:var(--blueSoft);padding:12px 16px;border-radius:0 10px 10px 0;margin:16px 0;max-width:70ch}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+@media(max-width:820px){.learn{grid-template-columns:1fr}.side{position:static;max-height:none}.side .list{display:flex;flex-wrap:wrap;gap:4px}.side button{width:auto;border:1.5px solid var(--line);border-radius:9px}.side h3{width:100%}}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;font-weight:600;color:var(--mute)}}
+</style>
+
+<style>
+/* Flow Lab */
+.spd{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--mute)}.spd select{width:auto}
+#fPlay{min-width:110px}
+.lab-top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:end;margin-bottom:14px}
+.board{display:grid;grid-template-columns:repeat(5,minmax(150px,1fr));gap:10px;background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:12px;overflow-x:auto}
+.col{background:var(--bg);border-radius:12px;padding:8px;min-height:300px;display:flex;flex-direction:column}
+.col h4{margin:0 0 6px;font-size:15px;display:flex;justify-content:space-between;gap:6px;align-items:center}
+.lim{font-size:13px;font-weight:600;padding:1px 8px;border-radius:20px;background:var(--blueSoft);color:var(--blue);white-space:nowrap}
+.lim.over{background:var(--red);color:#fff}
+.sub{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:1}
+.sub>div{border-top:1.5px dashed var(--line);padding-top:6px;display:flex;flex-wrap:wrap;gap:5px;align-content:start}
+.sub small{grid-column:span 1;font-size:12px;color:var(--mute)}
+.pile{display:flex;flex-wrap:wrap;gap:5px;align-content:start;flex:1}
+.st{width:44px;height:40px;border-radius:2px;color:var(--paper);font:700 13px Kalam,cursive;padding:3px 4px;position:relative;box-shadow:0 2px 0 rgba(0,0,0,.15)}
+.st:nth-child(3n){transform:rotate(-2deg)}.st:nth-child(3n+1){transform:rotate(1.5deg)}
+.st i{position:absolute;left:4px;right:4px;bottom:4px;height:4px;background:rgba(0,0,0,.15);border-radius:2px;overflow:hidden}.st i b{display:block;height:100%;background:rgba(0,0,0,.55)}
+.st.blk::after{content:"";position:absolute;top:-4px;right:-4px;width:13px;height:13px;border-radius:50%;background:#e5484d;border:2px solid #fff}
+.t-feature{background:#bfe0ff}.t-defect{background:#ffc2c7}.t-story{background:#ffe58a}.t-task{background:#c9f0c2}
+.more{font-size:12px;color:var(--mute);align-self:center}
+.ctrl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
+.box{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px}
+.box h3{font-size:16px;margin-bottom:8px}
+.step{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 0}
+.step span{font-size:15px}.step div{display:flex;align-items:center;gap:6px}.step button{min-height:36px;width:36px;padding:0;font-weight:800}
+.step output{width:28px;text-align:center;font-weight:700}
+.tog{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px}.tog input{width:22px;min-height:22px;accent-color:var(--blue)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+.kpi{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:12px 16px}
+.kpi b{display:block;font-size:clamp(26px,3vw,34px);font-weight:800;line-height:1.1}.kpi span{font-size:14px;color:var(--mute)}
+.fig{position:relative;min-height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin-top:6px}.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.cmp{width:100%;border-collapse:collapse;font-size:15px}.cmp th,.cmp td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right}.cmp th:first-child,.cmp td:first-child{text-align:left}
+.cmp td{font-variant-numeric:tabular-nums;white-space:nowrap}
+.two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}.two>.box:first-child{display:flex;flex-direction:column}.two>.box:first-child .fig{flex:1}
+@media(max-width:860px){.two{grid-template-columns:1fr}}
+</style>
+
+<style>
+/* Card types, calculators, kamishibai, quiz, glossary */
+.match{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:start}
+.scen{background:var(--yellow);color:var(--paper);font:400 clamp(20px,2.4vw,26px)/1.35 Kalam,cursive;padding:28px;border-radius:3px;box-shadow:0 6px 0 rgba(0,0,0,.12);transform:rotate(-1deg);min-height:180px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.opts button{text-align:left;font-weight:600}
+.opts button.right{background:var(--green);border-color:var(--green);color:#fff}.opts button.wrong{background:var(--red);border-color:var(--red);color:#fff}
+.fb{margin-top:14px;min-height:3em}
+.types{display:grid;gap:8px}.types div{background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:10px 14px}.types b{color:var(--blue)}
+.calcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px}
+.calc{background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:20px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.fields label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+.res{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;border-top:1.5px dashed var(--line);padding-top:12px}
+.res b{font-size:clamp(34px,4vw,46px);font-weight:800;color:var(--blue);line-height:1}
+.res span{color:var(--mute);font-size:14px}
+.formula{font-size:14px;color:var(--mute);margin-top:8px;overflow-wrap:anywhere}
+.kam{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.kam h4{margin:0 0 8px;font-size:15px}
+.tc{display:block;width:100%;text-align:left;border:0;margin-bottom:10px;padding:0;background:none;min-height:auto}
+.tc .tt{background:var(--red);color:#fff;padding:9px 12px;border-radius:6px 6px 0 0;font-weight:600;font-size:14px}
+.tc .tb{width:46%;margin:0 auto;height:16px;background:var(--red);border-radius:0 0 4px 4px}
+.tc.ok .tt,.tc.ok .tb{background:var(--green)}
+.tc.sel .tt{outline:3px solid var(--blue);outline-offset:2px}
+.wave{height:14px;border-radius:9px;background:var(--line);overflow:hidden;margin:8px 0}.wave b{display:block;height:100%;background:var(--green);transition:width .4s}
+.audit{position:sticky;top:76px}
+.qz{max-width:760px}
+.qopt{display:grid;gap:10px;margin:16px 0}.qopt button{text-align:left;padding:10px 16px}
+.qopt button.right{background:var(--green);border-color:var(--green);color:#fff}.qopt button.wrong{background:var(--red);border-color:var(--red);color:#fff}
+.gl{columns:2 340px;column-gap:28px}.gl div{break-inside:avoid;padding:10px 0;border-bottom:1px solid var(--line)}.gl b{color:var(--blue)}
+@media(max-width:700px){.match{grid-template-columns:1fr}.kam{grid-template-columns:1fr}.opts{grid-template-columns:1fr}.fields{grid-template-columns:1fr}.audit{position:static}}
+footer{border-top:1.5px solid var(--line);margin-top:30px}
+footer p{margin:0;font-size:14px;color:var(--mute)}
+</style>
+
+<footer><div class="band"><p>Built for learners on the Certified Kanban Foundation and Practitioner course. Simulator figures are a teaching model, not real team data. Your progress is kept in this browser only.</p></div></footer>
+
+<script>
+{
+/* =====================================================================
+   CURRICULUM REGISTRY
+   Each learning module (Kanban today; Scrum, Lean, SAFe later) is one
+   entry in MODULES. A module lists its topics, glossary, quiz and the
+   interactive labs it uses. Adding MODULES.scrum = {...} makes a module
+   picker appear in the header automatically; the Learn, Quiz and
+   Glossary views work for any module with no further code.
+   ===================================================================== */
+const MODULES = {};
+
+MODULES.kanban = {
+  name:'Kanban', title:'Kanban Learning Lab',
+  tagline:'Foundation and Practitioner: explore, simulate, practise',
+  labs:['flow-lab','card-types','calculators','kamishibai'],
+  parts:['Foundation','Practitioner'],
+  topics:[
+{id:'what',part:'Foundation',title:'What is Kanban?',lead:'A method for describing, managing and developing services that deliver knowledge work, built on making work visible and limiting work in progress.',
+body:`<p>Kanban (roughly "signboard" or "visual card" in Japanese) visualises both the <b>workflow</b> (the steps work passes through) and the <b>work itself</b> (one card per item). Once work is visible, you can see where it gets stuck and fix the bottleneck so work flows at an ideal, sustainable pace.</p>
+<p>In its original form it is a scheduling signal that tells a process <b>what</b> to produce, <b>when</b> and <b>how much</b>. It is a <b>pull</b> system: nothing starts until there is real downstream demand.</p>
+<p>Kanban is both Agile and Lean, and it sits on top of what you do now, whether that is Scrum, XP, PSP/TSP or Waterfall. Its goal is the effective, predictable delivery of value.</p>
+<div class="tip"><b>Stop starting, start finishing.</b> Limiting WIP improves focus, finishing and quality.</div>`,
+keys:['Visual card','Pull system','Knowledge work','Bottleneck']},
+{id:'core',part:'Foundation',title:'Core concepts and practices',lead:'Visualise the workflow, limit WIP, and measure and manage flow. Lead time should be short and predictable.',
+body:`<table class="stack"><thead><tr><th>Concept</th><th>What it means</th></tr></thead><tbody>
+<tr><td>Visualise the workflow</td><td>Split the work into stages shown as named columns. Write each item on a card and place it in the column that shows where it is.</td></tr>
+<tr><td>Limit Work in Progress</td><td>Set an explicit maximum number of items per stage. This is what turns a to-do board into a Kanban <i>system</i>.</td></tr>
+<tr><td>Measure and manage flow</td><td>Track lead time and make it short and predictable.</td></tr></tbody></table>
+<p>The course defines <b>lead time (or cycle time)</b> as the average time needed to complete one item; the aim is to make it small and predictable.</p>
+<p><span class="xtra">Beyond the slides</span> Practitioners usually separate the two: <b>lead time</b> runs from commitment to delivery (what the customer experiences), and <b>cycle time</b> from start to finish of work (what the team controls). The Kanban Method also lists six general practices: visualise, limit WIP, manage flow, make policies explicit, implement feedback loops, and improve collaboratively while evolving experimentally.</p>`,
+keys:['WIP limit','Lead time','Cycle time','Explicit policies'],tryLab:'flow-lab'},
+{id:'agendas',part:'Foundation',title:'The three Kanban agendas',lead:'The three reasons an organisation adopts Kanban: look inward, look outward, look forward.',
+body:`<table class="stack"><thead><tr><th>Agenda</th><th>Focus</th><th>Level</th></tr></thead><tbody>
+<tr><td>Sustainability</td><td>Find a sustainable pace and improve focus; avoid overburden</td><td>Team, internal</td></tr>
+<tr><td>Service orientation</td><td>Customer satisfaction and performance; treat the team as a service</td><td>Customer, external</td></tr>
+<tr><td>Survivability</td><td>Stay adaptive and competitive through evolutionary change</td><td>Organisation, long-term</td></tr></tbody></table>`,
+keys:['Sustainability','Service orientation','Survivability']},
+{id:'history',part:'Foundation',title:'Background and history',lead:'From supermarket shelves, to Toyota\'s factory floor, to software teams.',
+body:`<ul><li><b>Supermarket shelves:</b> stock is replenished as customers take it, so demand pulls supply. This inspired Toyota.</li>
+<li><b>Car factory floors:</b> Taiichi Ohno, an industrial engineer, developed Kanban at Toyota in the 1940s (the course says early 1940s; many sources date it to the late 1940s and 1950s) to control inventory and production at every stage, because Toyota was far less productive than its competitors.</li>
+<li><b>Software development:</b> in the 2000s David J. Anderson applied it to software development at Microsoft. In 2007 a community was established under the leadership of Jim Benson, David J. Anderson and Corey Ladas.</li></ul>
+<p>Influences on the body of knowledge: Eliyahu Goldratt (Theory of Constraints), W. Edwards Deming (systems thinking and quality), Donald Reinertsen (flow and queues), and the Toyota Production System.</p>`,
+keys:['Taiichi Ohno','Toyota','David J. Anderson','Just-in-Time']},
+{id:'types',part:'Foundation',title:'Kanban card types',lead:'Two basic cards (make and move) plus four variations for special situations.',
+body:`<p>A Kanban card carries what to produce, how, when, how much, how to transport it and where to store it. The card is the work order.</p>
+<table class="stack"><thead><tr><th>Type</th><th>Used for</th></tr></thead><tbody>
+<tr><td>Production</td><td>Authorises a process to <b>make</b> something; lists all the parts needed</td></tr>
+<tr><td>Withdrawal</td><td>Authorises <b>moving</b> parts to the next process; the card returns as a re-order signal (also called a move or conveyance card)</td></tr>
+<tr><td>Emergency</td><td>A temporary signal for sudden changes in quantity or conditions (defects, breakdowns)</td></tr>
+<tr><td>Express (Signal)</td><td>An unexpected <b>shortage</b> of parts; keeps the line moving and often triggers purchases</td></tr>
+<tr><td>Supplier</td><td>Replenishment from an <b>external</b> vendor</td></tr>
+<tr><td>Through</td><td>Production and withdrawal combined, when work centres are <b>next to each other</b></td></tr></tbody></table>`,
+keys:['Make vs move','Signal Kanban','Conveyance card'],tryLab:'card-types'},
+{id:'board',part:'Foundation',title:'How Kanban works: board, cards, pull',lead:'Build the board, build the cards, then pull work through within WIP limits.',
+body:`<ol><li><b>Construct the board:</b> start with To Do, In Progress and Done, then replace "In Progress" with your real steps (for example Analyse, Develop, Test). Every in-progress column gets a WIP limit. Swimlanes can separate types of work or an Expedite lane.</li>
+<li><b>Construct the cards:</b> a short title, owner, due date if any, type (by colour) and start date. Keep details off the card and link to them instead.</li>
+<li><b>Use the board:</b> cards start in the backlog. When someone has capacity, they <b>pull</b> the top-priority card into the next column, but only if the WIP limit allows it. Work is pulled, never pushed.</li></ol>
+<div class="tip">If Develop is full, Analyse cannot hand over more work. The bottleneck becomes visible, and people help finish downstream work instead of starting new work.</div>`,
+keys:['Swimlane','Backlog','Pull','Column WIP limit'],tryLab:'flow-lab'},
+{id:'features',part:'Foundation',title:'Features and benefits',lead:'Shorter cycle times, planning flexibility, visual metrics, fewer bottlenecks, continuous delivery.',
+body:`<ul><li><b>Shortened cycle time:</b> a stable cycle time lets you forecast, for example "85% of items finish within 7 days". Shared skills stop one person becoming the bottleneck.</li>
+<li><b>Planning flexibility:</b> there are no fixed-length iterations. Priorities can change at any time without disrupting work in progress.</li>
+<li><b>Visual metrics:</b> cumulative flow diagrams, cycle-time charts and throughput run charts let the data reveal bottlenecks.</li>
+<li><b>Fewer bottlenecks:</b> more items in flight means more context switching. WIP limits expose where work backs up.</li>
+<li><b>Continuous delivery:</b> release small pieces of value often; just-in-time delivery.</li></ul>
+<div class="tip"><span class="xtra">Beyond the slides</span> <b>Little's Law:</b> average cycle time = average WIP ÷ average throughput. With the same throughput, less WIP means faster delivery.</div>`,
+keys:['Little\'s Law','CFD','Context switching'],tryLab:'calculators'},
+{id:'scrum',part:'Foundation',title:'Kanban alongside Agile and Scrum',lead:'Not either/or: many teams run Scrum events with Kanban flow, known as Scrumban.',
+body:`<p><b>Similarities:</b> both are Agile, deliver releasable work early, use pull scheduling, limit WIP, rely on self-organising teams and value transparency.</p>
+<table class="stack"><thead><tr><th>Topic</th><th>Scrum</th><th>Kanban</th></tr></thead><tbody>
+<tr><td>Roles</td><td>Prescribed (Product Owner, Scrum Master, Developers)</td><td>Optional</td></tr>
+<tr><td>Cadence <span class="xtra">extra</span></td><td>Fixed-length Sprints</td><td>Continuous flow</td></tr>
+<tr><td>WIP limit</td><td>At Sprint level</td><td>At task level (per workflow state)</td></tr>
+<tr><td>Key metric</td><td>Velocity</td><td>Lead time, cycle time, throughput</td></tr>
+<tr><td>Backlog prioritisation</td><td>The product backlog must be prioritised</td><td>No compulsion to prioritise</td></tr>
+<tr><td>Teams</td><td>Cross-functional teams prescribed</td><td>Cross-functional teams not compulsory</td></tr></tbody></table>`,
+keys:['Scrumban','Velocity','Pull scheduling']},
+{id:'tools',part:'Foundation',title:'Useful tools',lead:'Tools support the practices; they do not make you Kanban.',
+body:`<p>Covered on the course: <b>Kanban Tool</b>, <b>Kanbanery</b>, <b>LeanKit</b> (now Planview AgilePlace), <b>Jira Software</b>, <b>Earliz</b> and <b>Targetprocess</b>. Look for column WIP limits, swimlanes, blocker flags, cumulative flow diagrams and cycle-time charts.</p>
+<div class="tip">Many teams start with a physical board to learn the habits, then move to a digital board for remote access, history and metrics.</div>`,
+keys:['WIP limit support','CFD report','Blocker flag']},
+{id:'kamishibai',part:'Foundation',title:'Kamishibai boards',lead:'A Lean visual tool for mini-audits that check standards are followed and still valid.',
+body:`<p>Kamishibai ("paper drama") boards support <b>Gemba walks</b>, where managers go to the real place where work is done. Each audit is a <b>T-card</b>: red on one side, green on the other, with the same task at the top of both.</p>
+<ul><li>Cards are scheduled or drawn at random by supervisors.</li><li>Pass: return the card green side out. Deviation: return it red side out and log it on the 3C list (Concern, Cause, Countermeasure).</li>
+<li>Management looks for the <b>green wave</b>. An audit history shows who audits, and who needs support.</li><li>Common uses: 5S (Sort, Set in order, Shine, Standardise, Sustain), safety, maintenance, office habits, MRP/ERP data.</li></ul>`,
+keys:['Gemba walk','T-card','Green wave','5S','3C'],tryLab:'kamishibai'},
+{id:'five',part:'Practitioner',title:'Create the system: the five steps',lead:'Kanban is evolution, not revolution. Start with what you do now.',
+body:`<ol><li><b>Map the current workflow:</b> each person picks a work item and answers: Where am I now? Where did I come from? Where will I go next?</li>
+<li><b>Put work on the board:</b> list all current work, classify it (feature, defect, user story, task), give each type a colour and add names on flags and round stickers for blockers.</li>
+<li><b>Gather round the board:</b> hold daily stand-ups and weekly retrospectives.</li>
+<li><b>Limit the work in progress:</b> find the queues, then add WIP limits.</li>
+<li><b>Measure and learn:</b> track WIP, blockers, throughput and lead time, then run experiments.</li></ol>
+<p>Principles to keep in mind: start with what you do now; agree to pursue evolutionary change; encourage acts of leadership at all levels.</p>`,
+keys:['Map workflow','Work types','Evolutionary change']},
+{id:'meetings',part:'Practitioner',title:'Stand-ups and retrospectives',lead:'Walk the board from right to left, and add one retrospective question each week.',
+body:`<p><b>Kanban stand-up:</b> update cards beforehand, then walk the board <b>right to left</b>, starting with the items nearest to Done. Ask three questions: Is anyone working on something not on the board? What are we looking to finish as a team? Can we spot any bottlenecks?</p>
+<table class="stack"><thead><tr><th>Retro week</th><th>Question to add</th></tr></thead><tbody>
+<tr><td>Week 1</td><td>Is there hidden WIP that isn't on the board yet?</td></tr>
+<tr><td>Week 2</td><td>Can we see any obstacles to the flow of work?</td></tr>
+<tr><td>Week 3</td><td>Are we tracking work at the right level of detail?</td></tr>
+<tr><td>Week 4</td><td>Are there queues or buffers in the workflow not shown on the board?</td></tr></tbody></table>`,
+keys:['Walk the board','Hidden WIP','Granularity','Queues']},
+{id:'wip',part:'Practitioner',title:'Limiting work in progress',lead:'Most of a card\'s life is spent waiting in queues. WIP limits shrink the queues.',
+body:`<p>Example from the course: a card took <b>10 days</b> to finish, but only <b>6 hours</b> of active work. The rest was waiting. Items often spend 85% or more of their time in queues. Every handoff is a likely hidden queue.</p>
+<ul><li>Put a WIP limit on the lane with the biggest queue, or on the lane before or after it, or on a parent lane covering its sub-lanes.</li><li>Use personal WIP limits only for someone who is consistently overloaded.</li>
+<li>When you hit a limit: <b>stop starting</b>. Help a teammate, swarm on a blocker or review work. Don't add WIP.</li></ul>
+<div class="tip"><span class="xtra">Beyond the slides</span> <b>Flow efficiency</b> = active work time ÷ total lead time. Many teams are at 5% to 15%.</div>`,
+keys:['Queue','Flow efficiency','Personal WIP limit','Swarming'],tryLab:'flow-lab'},
+{id:'metrics',part:'Practitioner',title:'Measure and learn',lead:'Four simple metrics, recorded at every weekly retrospective.',
+body:`<table class="stack"><thead><tr><th>Metric</th><th>How to record it</th></tr></thead><tbody>
+<tr><td>Total WIP</td><td>Everything started but not finished. Divide by team size as a gut check.</td></tr>
+<tr><td>Blockers</td><td>Add 1 blocked day per card at each stand-up and note where it was blocked.</td></tr>
+<tr><td>Throughput</td><td>Items moved to Done each week.</td></tr>
+<tr><td>Lead time</td><td>Start date on the back of the card; days until Done.</td></tr></tbody></table>
+<p>At every weekly retrospective the course asks you to record: throughput, lead time for each card, average lead time for the week, cards finished with more than 0 blocked days, total blocked days, and the list of places where cards were blocked.</p>
+<p>Sample card from the course: start 18 Feb, done 28 Feb, lead time 10 days, 2 blocked days, blocked in Development.</p>
+<p>After 3 to 4 weeks of data, run experiments. For example: "average lead time is 11 days; if we adopt stop-the-line for blockers, we expect it to fall below 10."</p>`,
+keys:['Throughput','Blocked days','Stop the line'],tryLab:'flow-lab'},
+{id:'toyota',part:'Practitioner',title:'Adapting Kanban: Toyota system designs',lead:'The same idea, designed around how material physically moves.',
+body:`<p>At Toyota, Kanban cards act as an "invisible conveyor" linking vendors, warehouse, subassembly and final assembly. A <b>Kanban box</b> collects released cards; a <b>dispatching board</b> shows what is authorised for production.</p>
+<table class="stack"><thead><tr><th>System</th><th>Cards</th><th>Fits when</th></tr></thead><tbody>
+<tr><td>Single (one-card)</td><td>Production only</td><td>Fast turnover, small buffers, stages close together, handling synchronised with production</td></tr>
+<tr><td>Dual (two-card)</td><td>Production + withdrawal</td><td>Fast turnover, external buffer, average distance, some WIP in buffer; suits manufacturers not ready for strict buffer-inventory rules</td></tr>
+<tr><td>Semi-dual</td><td>Swapped at intermediate stages</td><td>Slow turnover, large distance, large WIP, no synchronisation needed</td></tr></tbody></table>
+<p>The receiving area handles three sources: from storage, from a preceding stage in the same facility, and from a vendor.</p>`,
+keys:['Dispatching board','Kanban box','Single / Dual / Semi-dual']},
+{id:'count',part:'Practitioner',title:'The optimal number of Kanbans',lead:'Too many cards means excess WIP; too few means stock-outs.',
+body:`<p><b>Number of Kanbans</b> = maximum daily production × (production waiting time + processing time + withdrawal lead time + safety factor) ÷ standard number of parts per container (SNP).</p>
+<p>Course example: cycle time = 0.1 + 0.5 + 0.5 + 0.2 + 0.1 + 0.1 = <b>1.5 days</b>; Kanbans = 1000 × 1.5 ÷ 100 = <b>15</b>.</p>
+<p><b>Insertion maintenance:</b> add cards when this period needs more than the last. <b>Removal maintenance:</b> remove the extra cards when it needs fewer. In knowledge work, the number of cards is your WIP limit.</p>`,
+keys:['SNP','Safety factor','Insertion / removal'],tryLab:'calculators'},
+{id:'smooth',part:'Practitioner',title:'Production smoothing, load balancing and takt time',lead:'Make the process stable first. Kanban fine-tunes a stable process but cannot fix a chaotic one.',
+body:`<p><b>Production smoothing (Heijunka):</b> level the volume and mix of production. Required quantity per day = required quantity per month ÷ operating days.</p>
+<p><b>Takt time</b> = available daily production time ÷ required daily output. Calculate it from demand, not from the number of people already on the line, and then staff to it.</p>
+<p><b>Load balancing:</b> keep capacity and load in balance. Do maintenance and improvement in low-demand periods; everyone produces at peak. Kanban cannot absorb big swings in demand on its own; sales and operations planning must cover those.</p>`,
+keys:['Heijunka','Takt time','Load'],tryLab:'calculators'},
+{id:'rules',part:'Practitioner',title:'Rules and guidelines',lead:'Quality at source, pull only, and simple visual rules everyone can follow.',
+body:`<ul><li>Never send defects downstream; stop the machine or the line when a defect occurs; suppliers replace defective quantities in the next delivery.</li>
+<li>Downstream withdraws only what it needs; every item carries a Kanban; never produce more than the number of cards; produce in the order the cards arrive.</li>
+<li>Instructions come only through Kanban, with no side channels.</li>
+<li>Written rules cover part numbers, scheduling rules of thumb, quality and documentation needs, what each signal means, and who to call for help.</li>
+<li>Visual management: avoid red and yellow (reserved for safety and quality), use large print and few words, and stay consistent with existing colours.</li></ul>
+<p>The loop: production makes material on a signal, then material waits with its signal, then downstream uses it and sends the signal back, then production makes more.</p>`,
+keys:['Jidoka','Make policies explicit','Visual management']},
+{id:'experiments',part:'Practitioner',title:'Experiments and hypothesis-driven Kanban',lead:'Use a Kanban board to run experiments one at a time and learn what is driving poor performance.',
+body:`<p>Assumptions come from observations, conversations, Lean Canvas, Business Model Canvas or personas. Turn the riskiest ones into <b>falsifiable hypotheses</b>: "We believe [change] will result in [outcome]; we will know when we see [measure]."</p>
+<p>The experiment report covers: background, hypothesis, method (survey, A/B test, problem or solution interview, fake door, prototype), variables and measures, results, validated learning and next steps (use the 5 Whys if it failed).</p>
+<p>A/B test board columns: Ideas and hypotheses, Conception, Graphic, Development, QA, Released (waiting), Ongoing tests, Completed. Name the board after the goal you are working towards. An experiment's basic states are <b>new</b>, <b>active</b> and <b>stopped</b>. Run <b>one experiment at a time</b> to avoid inconclusive results and failed experiments.</p>`,
+keys:['Falsifiable hypothesis','A/B test','Validated learning','Feature bloat']}
+  ],
+  glossary:[
+['Kanban','Japanese for roughly "signboard" or "visual card"; a signal that authorises work, and a method for managing flow.'],['Work in Progress (WIP)','Work started but not yet finished.'],['WIP limit','The maximum number of items allowed in a workflow stage at one time.'],['Pull system','Work starts only when downstream capacity signals it.'],['Push system','Work is started according to a plan or forecast, whether or not capacity is free.'],['Lead time','The average time to complete one item (the course uses lead time and cycle time together); often measured from commitment to delivery.'],['Cycle time','The time for work to travel through the workflow, from when work begins until it ships.'],['Throughput','Number of items completed per period.'],["Little's Law",'Average cycle time = average WIP ÷ average throughput.'],['Flow efficiency','Active work time ÷ total lead time.'],['Bottleneck','The stage whose capacity limits the flow of the whole system.'],['Blocker','An issue that stops an item moving, such as a dependency, defect or missing skill.'],['Queue / buffer','Work waiting between steps.'],['Swimlane','A horizontal lane separating types or classes of work.'],['Cumulative Flow Diagram (CFD)','A stacked chart of items in each stage over time; a widening band shows a bottleneck.'],['Production Kanban','A card authorising a process to make something.'],['Withdrawal Kanban','A card authorising parts to be moved downstream.'],['Express Kanban','A signal raised for an unexpected parts shortage.'],['Emergency Kanban','A temporary signal for sudden changes in quantity or conditions.'],['Supplier Kanban','A replenishment signal to an external vendor.'],['Through Kanban','Production and withdrawal combined for adjacent work centres.'],['Dispatching board','Where production Kanbans wait as authorisations to produce.'],['SNP','Standard number of parts per container.'],['Takt time','Available production time ÷ required output.'],['Heijunka','Production smoothing: levelling volume and mix.'],['Jidoka','Automation with a human touch: stop when a defect occurs.'],['Kamishibai','A Japanese tool for mini-audits that check whether standards are followed and valid; uses red/green T-cards on a board.'],['Gemba','"The real place" where the work happens.'],['5S','Sort, Set in order, Shine, Standardise, Sustain.'],['3C','Concern, Cause, Countermeasure: a log for deviations.'],['Scrumban','Scrum practices combined with Kanban flow.'],['Falsifiable hypothesis','A testable statement that could be proven wrong.']
+  ],
+  quiz:[
+['Who first developed the Kanban system at Toyota?',['Taiichi Ohno','W. Edwards Deming','David J. Anderson','Eliyahu Goldratt'],0,'Taiichi Ohno developed Kanban at Toyota as part of the Toyota Production System.'],
+['What turns a visual to-do board into a Kanban system?',['Colour-coded cards','Explicit WIP limits','A digital tool','Daily stand-ups'],1,'Limiting WIP is the defining feature that separates Kanban from a to-do list.'],
+['Which Kanban agenda focuses on customer satisfaction and performance?',['Sustainability','Survivability','Service orientation','Continuous delivery'],2,'Service orientation looks outward, to the customer.'],
+['Which Kanban agenda is about staying adaptive and competitive?',['Sustainability','Service orientation','Survivability','Continuous improvement'],2,'Survivability is about staying adaptive and competitive; sustainability is about pace and focus.'],
+['Which card authorises moving parts from one process to the next?',['Production Kanban','Withdrawal Kanban','Supplier Kanban','Express Kanban'],1,'Withdrawal (move or conveyance) Kanbans authorise movement; production Kanbans authorise making.'],
+['There is an unexpected shortage of parts and a purchase must be triggered. Which Kanban?',['Emergency','Through','Express','Production'],2,'Express (signal) Kanbans cover unexpected shortages.'],
+['Storage sits right beside the assembly area, so one card both makes and moves. Which type?',['Through Kanban','Dual Kanban','Supplier Kanban','Withdrawal Kanban'],0,'Through Kanban combines production and withdrawal for adjacent work centres.'],
+['In a Kanban stand-up, how do you walk the board?',['Left to right, person by person','Right to left, nearest to Done first','Oldest card first','Blocked cards only'],1,'Walking right to left reinforces finishing before starting.'],
+['Which question is added in the first weekly retrospective?',['Are we tracking at the right granularity?','Is there hidden WIP not on the board?','Are there hidden queues?','What is our velocity?'],1,'Week 1 hunts for hidden WIP; weeks 2 to 4 add obstacles, granularity and queues.'],
+['You hit the WIP limit on your column. What should you do?',['Start a new item anyway','Raise the limit','Help finish existing work downstream','Wait for the next Sprint'],2,'Stop starting: help a teammate or swarm on blocked or downstream work.'],
+['Which metric does Kanban use for process and planning improvement?',['Velocity','Story points','Lead time','Burn-down'],2,'The course contrasts Scrum, which uses velocity by default, with Kanban, which uses lead time.'],
+['A card took 10 days to finish but had 6 hours of active work. Where did most of the time go?',['Estimation','Waiting in queues','Testing','Meetings'],1,'Work typically spends most of its time waiting; WIP limits shrink the queues.'],
+['Available time is 450 minutes a day and demand is 150 units a day. What is the takt time?',['3 minutes','0.33 minutes','300 minutes','600 minutes'],0,'Takt time = 450 ÷ 150 = 3 minutes per unit.'],
+['Qmax = 1000, Kanban cycle time = 1.5 days, SNP = 100. How many Kanbans?',['10','15','150','1.5'],1,'1000 × 1.5 ÷ 100 = 15 Kanbans.'],
+['Which Toyota design fits stages far apart with slow turnover and large WIP?',['Single Kanban','Dual Kanban','Semi-dual Kanban','Through Kanban'],2,'Semi-dual suits large distances, slow turnover and large WIP between stages.'],
+['A single Kanban system uses which cards?',['Production only','Withdrawal only','Production and withdrawal','Supplier only'],0,'The one-card system uses production Kanbans only.'],
+['When more Kanbans are needed this period than last, what happens?',['Removal maintenance','Insertion maintenance','Production smoothing','Load balancing'],1,'Insertion maintenance adds Kanbans after production cards are withdrawn.'],
+['On a Kamishibai board, what is the "green wave"?',['A flow chart','Audits progressively completed and conforming','A WIP limit','A takt rhythm'],1,'Management looks for the board turning green as audits pass.'],
+['Why avoid red and yellow on Kanban signage?',['They fade','They usually mean safety or quality','They cost more','They are hard to print'],1,'Red and yellow are typically reserved for safety and quality signals.'],
+['Why run one experiment at a time on a hypothesis board?',['It is cheaper','To avoid inconclusive, confounded results','Tools only allow one','Scrum requires it'],1,'Running several experiments together makes it unclear which change caused what.']
+  ]
+};
+
+/* ============================ helpers ============================ */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('agilelab:'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('agilelab:'+k,JSON.stringify(v))}catch(e){}}};
+let modId=store.get('module','kanban'); if(!MODULES[modId]) modId='kanban';
+const M=()=>MODULES[modId];
+const LAB_NAMES={'flow-lab':'Flow Lab','card-types':'Card types','calculators':'Calculators','kamishibai':'Kamishibai'};
+const views=()=>[['learn','Learn'],...M().labs.map(l=>[l,LAB_NAMES[l]]),['quiz','Quiz'],['glossary','Glossary']];
+let cleanup=null;
+
+function buildChrome(){
+  $('#appTitle').textContent=M().title; $('#appTag').textContent=M().tagline; document.title=M().title;
+  const ids=Object.keys(MODULES);
+  if(ids.length>1){$('#modWrap').style.display='flex';$('#modSel').innerHTML=ids.map(i=>`<option value="${i}" ${i===modId?'selected':''}>${esc(MODULES[i].name)}</option>`).join('');}
+  $('#tabs').innerHTML=views().map(([id,n])=>`<a href="#${id}" data-v="${id}">${n}</a>`).join('');
+}
+$('#modSel').addEventListener('change',e=>{modId=e.target.value;store.set('module',modId);buildChrome();location.hash='learn';route();});
+
+function route(){
+  const v=(location.hash||'#learn').slice(1); const known=views().map(x=>x[0]); const id=known.includes(v)?v:'learn';
+  document.querySelectorAll('#tabs a').forEach(a=>{if(a.dataset.v===id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  if(cleanup){cleanup();cleanup=null}
+  const app=$('#app'); app.innerHTML='';
+  ({learn:renderLearn,quiz:renderQuiz,glossary:renderGlossary,'flow-lab':renderFlow,'card-types':renderTypes,calculators:renderCalcs,kamishibai:renderKam})[id](app);
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',route);
+
+/* ============================ Learn ============================ */
+let curTopic=null;
+function renderLearn(app){
+  const T=M().topics; const done=store.get(modId+':read',[]);
+  if(!curTopic||!T.find(t=>t.id===curTopic)) curTopic=T[0].id;
+  const pct=Math.round(done.filter(d=>T.some(t=>t.id===d)).length/T.length*100);
+  const side=M().parts.map(p=>`<h3>${p}</h3><div class="list">${T.filter(t=>t.part===p).map(t=>`<button data-t="${t.id}" aria-current="${t.id===curTopic}"><span class="dot ${done.includes(t.id)?'ok':''}"></span>${esc(t.title)}</button>`).join('')}</div>`).join('');
+  const t=T.find(x=>x.id===curTopic); const i=T.indexOf(t);
+  app.innerHTML=`<div class="band"><div class="learn">
+   <aside class="side"><div class="small muted">Your progress: ${pct}% of topics marked as understood</div><div class="prog"><b style="width:${pct}%"></b></div>${side}</aside>
+   <article class="topic"><span class="part">${t.part} · topic ${i+1} of ${T.length}</span><h2>${esc(t.title)}</h2><p class="lead">${esc(t.lead)}</p>${t.body}
+   <div class="chips">${t.keys.map(k=>`<span class="chip">${esc(k)}</span>`).join('')}</div>
+   <div class="row"><button id="mk" class="${done.includes(t.id)?'':'btn-main'}">${done.includes(t.id)?'Marked as understood ✓':'Mark as understood'}</button>
+   ${t.tryLab?`<button onclick="location.hash='${t.tryLab}'">Try it in ${LAB_NAMES[t.tryLab]}</button>`:''}
+   ${i>0?`<button id="pv">Previous</button>`:''}${i<T.length-1?`<button id="nx">Next topic</button>`:''}</div></article></div></div>`;
+  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{curTopic=b.dataset.t;renderLearn(app)});
+  $('#mk').onclick=()=>{const d=store.get(modId+':read',[]);const k=d.indexOf(t.id);k<0?d.push(t.id):d.splice(k,1);store.set(modId+':read',d);renderLearn(app)};
+  if($('#pv'))$('#pv').onclick=()=>{curTopic=T[i-1].id;renderLearn(app);window.scrollTo(0,0)};
+  if($('#nx'))$('#nx').onclick=()=>{curTopic=T[i+1].id;renderLearn(app);window.scrollTo(0,0)};
+  document.querySelectorAll('.stack').forEach(tb=>{const h=[...tb.rows[0].cells].map(c=>c.textContent);[...tb.tBodies[0].rows].forEach(r=>[...r.cells].forEach((c,j)=>c.dataset.l=h[j]||''))});
+}
+
+/* ============================ Flow Lab ============================ */
+const STAGES=[{id:'analyse',name:'Analyse',cap:2},{id:'develop',name:'Develop',cap:4},{id:'test',name:'Test',cap:2}];
+const TYPES=['feature','defect','story','task'];
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function newSim(o){
+  const r=rng(o.seed);const s={day:0,next:1,r,o,cards:[],done:[],hist:[]};
+  s.make=()=>({id:s.next++,type:TYPES[Math.floor(r()*4)],eff:{analyse:1+Math.floor(r()*2),develop:1+Math.floor(r()*4),test:1+Math.floor(r()*4)},stage:'backlog',fin:false,left:0,blk:0,bd:0,start:null});
+  return s;
+}
+function inStage(s,id){return s.cards.filter(c=>c.stage===id)}
+function enter(s,c,id){c.stage=id;c.fin=false;c.left=c.eff[id];if(id==='analyse')c.start=s.day}
+function stepSim(s){
+  const o=s.o; s.day++;
+  // finished test -> done
+  inStage(s,'test').filter(c=>c.fin).forEach(c=>{c.stage='done';c.end=s.day;s.done.push(c)});
+  s.cards=s.cards.filter(c=>c.stage!=='done');
+  if(o.pull){
+    for(let i=STAGES.length-1;i>=1;i--){const st=STAGES[i],prev=STAGES[i-1];
+      let ready=inStage(s,prev.id).filter(c=>c.fin).sort((a,b)=>a.start-b.start);
+      while(inStage(s,st.id).length<o.wip[st.id]&&ready.length) enter(s,ready.shift(),st.id);}
+    while(inStage(s,'analyse').length<o.wip.analyse){const c=s.make();s.cards.push(c);enter(s,c,'analyse')}
+  }else{
+    for(let i=STAGES.length-1;i>=1;i--) inStage(s,STAGES[i-1].id).filter(c=>c.fin).forEach(c=>enter(s,c,STAGES[i].id));
+    const n=s.r()<0.1?2:1; for(let k=0;k<n;k++){const c=s.make();s.cards.push(c);enter(s,c,'analyse')}
+  }
+  // work: equal share, with a context-switching penalty when cards outnumber workers
+  STAGES.forEach(st=>{const act=inStage(s,st.id).filter(c=>!c.fin&&c.blk===0);if(!act.length)return;
+    const workers=st.cap; let cap=st.cap*(act.length>workers?Math.max(0.85,1-0.02*(act.length-workers)):1);
+    let pool=act.slice(); while(cap>0.001&&pool.length){const share=cap/pool.length;cap=0;pool.forEach(c=>{const d=Math.min(share,c.left);c.left-=d;cap+=share-d});pool=pool.filter(c=>c.left>0.001)}
+    act.forEach(c=>{if(c.left<=0.001)c.fin=true})});
+  // blockers
+  s.cards.forEach(c=>{if(c.blk>0){c.blk--;c.bd++}else if(o.blockers&&!c.fin&&s.r()<0.05)c.blk=1+Math.floor(s.r()*3)});
+  const wip=s.cards.length;
+  s.hist.push({day:s.day,analyse:inStage(s,'analyse').length,develop:inStage(s,'develop').length,test:inStage(s,'test').length,done:s.done.length,wip});
+}
+function stats(s){
+  const lt=s.done.map(c=>c.end-c.start).sort((a,b)=>a-b);
+  const recent=s.done.filter(c=>c.end>s.day-10).length/Math.min(10,Math.max(1,s.day));
+  const avgWip=s.hist.length?s.hist.reduce((a,h)=>a+h.wip,0)/s.hist.length:0;
+  const thr=s.day?s.done.length/s.day:0;
+  return {wip:s.cards.length,done:s.done.length,recent,avgLT:lt.length?lt.reduce((a,b)=>a+b,0)/lt.length:0,p85:lt.length?lt[Math.min(lt.length-1,Math.floor(lt.length*0.85))]:0,avgWip,thr,little:thr?avgWip/thr:0,blocked:s.done.reduce((a,c)=>a+c.bd,0)};
+}
+const SPEEDS=[['Slow (2 s/day)',2000],['Normal (1 s/day)',1000],['Fast (0.4 s/day)',400],['Very fast (0.15 s/day)',150]];
+let flowSpeed=store.get('flowSpeed',1000); if(!SPEEDS.some(x=>x[1]===flowSpeed)) flowSpeed=1000;
+let flowOpt=store.get('flowOpt',{pull:true,blockers:true,wip:{analyse:3,develop:4,test:2},seed:7});
+function renderFlow(app){
+  let sim=newSim(JSON.parse(JSON.stringify(flowOpt))); let timer=null;
+  app.innerHTML=`<div class="band">
+  <div class="lab-top"><div><h2>Flow Lab</h2><p class="muted" style="margin:0;max-width:70ch">Run a simulated team. Analyse has 2 people, Develop 4 and Test 2, and Test is the bottleneck. Compare pulling within WIP limits against pushing new work in every day, and watch lead time, WIP and the cumulative flow diagram.</p></div>
+  <div class="row" style="margin:0;align-items:center"><label class="spd">Speed<select id="fSpd">${SPEEDS.map(([l,ms])=>`<option value="${ms}" ${ms===flowSpeed?'selected':''}>${l}</option>`).join('')}</select></label><button class="btn-main" id="fPlay" aria-pressed="false">▶ Run</button><button id="fStep">Next day</button><button id="fReset">Reset</button></div></div>
+  <div class="board" id="fBoard"></div>
+  <div class="kpis" id="fK"></div>
+  <div class="two"><div class="box"><h3>Cumulative flow diagram</h3><div class="fig" id="cfdBox"><svg id="cfd"></svg></div>
+    <div class="legend"><span><i style="background:#9fb3ff"></i>Analyse</span><span><i style="background:#ffd84a"></i>Develop</span><span><i style="background:#ff9aa2"></i>Test</span><span><i style="background:#7fd6a4"></i>Done</span></div>
+    <p class="small muted">A widening band means work is piling up in that stage: a bottleneck.</p></div>
+  <div><div class="box"><h3>Policy</h3>
+    <label class="tog"><input type="checkbox" id="oPull" ${flowOpt.pull?'checked':''}>Pull with WIP limits (off means push about 1.1 new items into Analyse every day)</label>
+    <label class="tog"><input type="checkbox" id="oBlk" ${flowOpt.blockers?'checked':''}>Random blockers (5% chance per card per day)</label>
+    ${STAGES.map(st=>`<div class="step"><span>${st.name} WIP limit</span><div><button data-d="-1" data-s="${st.id}" aria-label="Lower ${st.name} limit">−</button><output id="w-${st.id}">${flowOpt.wip[st.id]}</output><button data-d="1" data-s="${st.id}" aria-label="Raise ${st.name} limit">+</button></div></div>`).join('')}
+  </div>
+  <div class="box" style="margin-top:12px"><h3>Experiment: 60 days, same random seed</h3><div id="cmp" class="scroll"></div><button id="runCmp" style="margin-top:10px">Compare push vs your WIP limits</button></div></div></div></div>`;
+  const draw=()=>{
+    const cols=[['backlog','Backlog'],...STAGES.map(s=>[s.id,s.name]),['done','Done']];
+    const st=(c)=>`<div class="st t-${c.type} ${c.blk?'blk':''}" title="Card ${c.id}, ${c.type}${c.blk?', blocked':''}">#${c.id}<i><b style="width:${c.fin?100:Math.round((1-c.left/c.eff[c.stage])*100)}%"></b></i></div>`;
+    const lim=(id)=>{const n=inStage(sim,id).length;const L=sim.o.wip[id];return sim.o.pull?`<span class="lim ${n>L?'over':''}">${n}/${L}</span>`:`<span class="lim">${n}</span>`};
+    const cap=(arr,max)=>arr.slice(0,max).map(st).join('')+(arr.length>max?`<span class="more">+${arr.length-max} more</span>`:'');
+    $('#fBoard').innerHTML=cols.map(([id,n])=>{
+      if(id==='backlog')return `<div class="col"><h4>${n}<span class="lim">∞</span></h4><div class="pile">${'<div class="st t-story" style="opacity:.45"></div>'.repeat(6)}</div><small class="muted small">Ordered by priority</small></div>`;
+      if(id==='done'){const d=sim.done.slice(-18).reverse();return `<div class="col"><h4>${n}<span class="lim">${sim.done.length}</span></h4><div class="pile">${d.map(st).join('')}</div></div>`}
+      const cs=inStage(sim,id);return `<div class="col"><h4>${n}${lim(id)}</h4><div class="sub"><small>Doing</small><small>Ready</small><div>${cap(cs.filter(c=>!c.fin),14)}</div><div>${cap(cs.filter(c=>c.fin),14)}</div></div></div>`}).join('');
+    const k=stats(sim);
+    $('#fK').innerHTML=[[sim.day,'Day'],[k.wip,'Cards in progress'],[k.done,'Finished'],[k.thr.toFixed(2),'Throughput per day'],[k.avgLT.toFixed(1)+' d','Average lead time'],[k.p85+' d','85% finish within'],[k.little.toFixed(1)+' d',"Little's Law predicts"]].map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
+    drawCFD();
+  };
+  const svg=$('#cfd');
+  function drawCFD(){const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const h=sim.hist;
+    if(!h.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".5" font-size="14">Run the simulation to draw the chart</text>`;return}
+    const pl=34,pb=24,pt=8,iw=W-pl-8,ih=H-pb-pt;const n=h.length;const top=Math.max(...h.map(x=>x.done+x.test+x.develop+x.analyse),1);
+    const X=i=>pl+(n<2?iw:i/(n-1)*iw),Y=v=>pt+ih-v/top*ih;
+    const layers=[['done','#7fd6a4'],['test','#ff9aa2'],['develop','#ffd84a'],['analyse','#9fb3ff']];
+    let base=h.map(()=>0);let out='';
+    layers.forEach(([k,c])=>{const up=h.map((x,i)=>base[i]+x[k]);const pts=up.map((v,i)=>`${X(i)},${Y(v)}`).join(' ')+' '+base.map((v,i)=>`${X(i)},${Y(v)}`).reverse().join(' ');out+=`<polygon points="${pts}" fill="${c}"/>`;base=up});
+    const ticks=W<520?2:4;for(let t=0;t<=ticks;t++){const v=Math.round(top*t/ticks);out+=`<text x="${pl-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">${v}</text>`}
+    out+=`<text x="${pl}" y="${H-6}" font-size="11" fill="currentColor" opacity=".6">Day 1</text><text x="${W-8}" y="${H-6}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">Day ${sim.day}</text>`;
+    svg.innerHTML=out}
+  const ro=new ResizeObserver(drawCFD);ro.observe($('#cfdBox'));
+  const save=()=>store.set('flowOpt',flowOpt);
+  const reset=()=>{stop();sim=newSim(JSON.parse(JSON.stringify(flowOpt)));draw()};
+  const setBtn=on=>{const b=$('#fPlay');b.textContent=on?'❚❚ Pause':'▶ Run';b.classList.toggle('running',on);b.setAttribute('aria-pressed',on)};
+  const stop=()=>{if(timer){clearInterval(timer);timer=null}setBtn(false)};
+  const tick=()=>{stepSim(sim);draw();if(sim.day>=120)stop()};
+  const start=()=>{setBtn(true);tick();timer=setInterval(tick,flowSpeed)};
+  $('#fPlay').onclick=()=>{timer?stop():start()};
+  $('#fSpd').onchange=e=>{flowSpeed=+e.target.value;store.set('flowSpeed',flowSpeed);if(timer){clearInterval(timer);timer=setInterval(tick,flowSpeed)}};
+  $('#fStep').onclick=()=>{stepSim(sim);draw()};
+  $('#fReset').onclick=reset;
+  $('#oPull').onchange=e=>{flowOpt.pull=e.target.checked;save();reset()};
+  $('#oBlk').onchange=e=>{flowOpt.blockers=e.target.checked;save();reset()};
+  app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const id=b.dataset.s;flowOpt.wip[id]=Math.max(1,Math.min(12,flowOpt.wip[id]+ +b.dataset.d));$('#w-'+id).textContent=flowOpt.wip[id];save();sim.o.wip[id]=flowOpt.wip[id];draw()});
+  $('#runCmp').onclick=()=>{
+    const run=pull=>{const s=newSim({...JSON.parse(JSON.stringify(flowOpt)),pull,seed:42});for(let d=0;d<60;d++)stepSim(s);return stats(s)};
+    const a=run(false),b=run(true);
+    const row=(l,f)=>`<tr><td>${l}</td><td>${f(a)}</td><td>${f(b)}</td></tr>`;
+    $('#cmp').innerHTML=`<table class="cmp"><thead><tr><th></th><th>Push, no limits</th><th>Pull, your limits</th></tr></thead><tbody>${row('Finished',x=>x.done)}${row('Average WIP',x=>x.avgWip.toFixed(1))}${row('Average lead time',x=>x.avgLT.toFixed(1)+' d')}${row('85% within',x=>x.p85+' d')}${row('Cards in progress at end',x=>x.wip)}</tbody></table><p class="small muted">${b.done>=a.done?'Pull finished at least as much work':'Push finished slightly more'}, yet pushing raised average WIP from ${b.avgWip.toFixed(1)} to ${a.avgWip.toFixed(1)} and lead time from ${b.avgLT.toFixed(1)} to ${a.avgLT.toFixed(1)} days. The bottleneck sets the pace; extra WIP only adds waiting and context switching.</p>`};
+  draw(); cleanup=()=>{stop();ro.disconnect()};
+}
+
+/* ============================ Card types ============================ */
+const SCEN=[
+['The assembly line has emptied a box of brackets. The card attached to it goes back to stores so another box is moved across.','Withdrawal'],
+['A card tells the paint shop to make 50 red door panels and lists every component it needs.','Production'],
+['A machine breaks down and defective parts mean extra quantity is temporarily needed. The card is withdrawn once things are normal.','Emergency'],
+['A part unexpectedly runs short, and purchasing must be triggered at once so the line does not slow down.','Express'],
+['An empty-bin card is sent to the external fastener company to replenish stock.','Supplier'],
+['Parts storage sits right beside assembly, so one card triggers both making the parts and moving them.','Through'],
+['A big customer changes their order and the quantity to produce must change suddenly.','Emergency'],
+['Downstream has used its parts, so it pulls exactly that quantity from the previous process, and no more.','Withdrawal']];
+const TDEF={Production:'Authorises making',Withdrawal:'Authorises moving (conveyance)',Emergency:'Temporary: sudden change in conditions or quantity',Express:'Unexpected shortage; a signal Kanban',Supplier:'Replenishment from an external vendor',Through:'Make and move together; adjacent work centres'};
+function renderTypes(app){
+  let order=SCEN.map((_,i)=>i).sort(()=>Math.random()-.5),pos=0,score=0,answered=false;
+  app.innerHTML=`<div class="band"><h2>Which Kanban card is it?</h2><p class="muted" style="max-width:70ch">Read the situation on the sticky note and pick the Kanban type. There are six types: two basic (make and move) and four for special situations.</p>
+  <div class="match"><div><div class="scen" id="sc"></div><div class="opts" id="op"></div><div class="fb" id="fb"></div><div class="row"><button class="btn-main" id="nx">Next situation</button><span class="muted" id="sp" style="align-self:center"></span></div></div>
+  <div class="types">${Object.entries(TDEF).map(([k,v])=>`<div><b>${k}</b><br><span class="small">${v}</span></div>`).join('')}</div></div></div>`;
+  const show=()=>{answered=false;const [txt]=SCEN[order[pos]];$('#sc').textContent=txt;$('#fb').textContent='';$('#sp').textContent=`Situation ${pos+1} of ${SCEN.length} · score ${score}`;
+    $('#op').innerHTML=Object.keys(TDEF).map(k=>`<button data-k="${k}">${k}</button>`).join('');
+    $('#op').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(answered)return;answered=true;const ans=SCEN[order[pos]][1];
+      if(b.dataset.k===ans){score++;b.classList.add('right');$('#fb').innerHTML=`<b>Correct.</b> ${ans}: ${TDEF[ans].toLowerCase()}.`}
+      else{b.classList.add('wrong');$('#op').querySelector(`[data-k="${ans}"]`).classList.add('right');$('#fb').innerHTML=`<b>Not quite.</b> This is <b>${ans}</b>: ${TDEF[ans].toLowerCase()}.`}
+      $('#sp').textContent=`Situation ${pos+1} of ${SCEN.length} · score ${score}`;})};
+  $('#nx').onclick=()=>{pos++;if(pos>=SCEN.length){$('#sc').textContent=`All done: you scored ${score} out of ${SCEN.length}. Press Next to shuffle and go again.`;$('#op').innerHTML='';$('#fb').textContent='';pos=-1;score=0;return}show()};
+  show();
+}
+
+/* ============================ Calculators ============================ */
+function renderCalcs(app){
+  const C=[
+   {id:'kb',t:'Optimal number of Kanbans',f:[['q','Max daily production',1000],['w','Production waiting time (days)',0.5],['p','Processing time (days)',0.2],['l','Withdrawal lead time (days)',0.5],['wt','Withdrawal time (days)',0.1],['s','Safety factor (days)',0.2],['n','Parts per container (SNP)',100]],
+    calc:v=>{const ct=v.w+v.p+v.l+v.wt+v.s;const k=v.q*ct/v.n;return [Math.ceil(k),`Kanbans · loop cycle time ${ct.toFixed(2)} days · exact ${k.toFixed(2)}, rounded up`]},fx:'Qmax × (waiting + processing + withdrawal lead + withdrawal + safety) ÷ SNP. The course example gives 15.'},
+   {id:'tk',t:'Takt time',f:[['m','Required quantity per month',3300],['d','Operating days per month',22],['a','Available minutes per day',450]],
+    calc:v=>{const day=v.m/v.d;return [(v.a/day).toFixed(2),`minutes per unit · ${day.toFixed(1)} units required per day`]},fx:'Daily quantity = monthly ÷ operating days; takt = available time ÷ daily quantity.'},
+   {id:'ll',t:"Little's Law",f:[['w','Average WIP (items)',12],['t','Throughput (items per day)',1.5]],
+    calc:v=>[(v.w/v.t).toFixed(1),'days average cycle time'],fx:'Cycle time = WIP ÷ throughput. Try halving WIP.'},
+   {id:'fe',t:'Flow efficiency',f:[['a','Active work (hours)',6],['l','Lead time (days)',10],['h','Working hours per day',8]],
+    calc:v=>[Math.round(v.a/(v.l*v.h)*100)+'%','of the time the item was actively worked on'],fx:'Active time ÷ total elapsed working time. The course example is 6 hours over 10 days.'}];
+  const saved=store.get(modId+':calc',{});
+  app.innerHTML=`<div class="band"><h2>Kanban calculators</h2><p class="muted" style="max-width:70ch">Change any value and the result updates. Defaults follow the worked examples from the course.</p><div class="calcs">${C.map(c=>`<section class="calc"><h3>${c.t}</h3><div class="res"><b id="r-${c.id}"></b><span id="s-${c.id}"></span></div><div class="fields">${c.f.map(([k,l,d])=>`<label>${l}<input type="number" step="any" min="0" data-c="${c.id}" data-k="${k}" value="${saved[c.id+k]??d}"></label>`).join('')}</div><p class="formula">${c.fx}</p></section>`).join('')}</div></div>`;
+  const up=id=>{const c=C.find(x=>x.id===id);const v={};let ok=true;c.f.forEach(([k])=>{const x=parseFloat(app.querySelector(`[data-c="${id}"][data-k="${k}"]`).value);if(!(x>=0))ok=false;v[k]=x});
+    const bad=!ok||Object.values(v).some(x=>!isFinite(x));let r=bad?['–','Enter positive numbers']:c.calc(v);if(!isFinite(parseFloat(r[0])))r=['–','Check that divisors are above zero'];$('#r-'+id).textContent=r[0];$('#s-'+id).textContent=r[1]};
+  app.querySelectorAll('input').forEach(i=>i.oninput=()=>{const s=store.get(modId+':calc',{});s[i.dataset.c+i.dataset.k]=i.value;store.set(modId+':calc',s);up(i.dataset.c)});
+  C.forEach(c=>up(c.id));
+}
+
+/* ============================ Kamishibai ============================ */
+const KAM={'5S':['Does every item on this workstation have a fixed location?','How would you know when something is missing?','Is the workstation cleaned to standard?','Do you have all the tools you need for the job?'],
+ 'Safety':['What protective gear does this task need?','What number do you call in an emergency?','Where are the first-aid box and fire extinguisher?','Are the emergency exits clear?'],
+ 'Standard work':['Can you show the SOP for the job you are doing now?','Can you do the job solely from the SOP?','Are all red KPIs linked to the 3C list?','When did you implement your last kaizen?']};
+function renderKam(app){
+  let st=store.get(modId+':kam',{}),log=store.get(modId+':kam3c',[]),sel=null;
+  const all=Object.entries(KAM).flatMap(([a,qs])=>qs.map((q,i)=>({id:a+i,a,q})));
+  app.innerHTML=`<div class="band"><h2>Kamishibai audit board</h2><p class="muted" style="max-width:70ch">Pick a red T-card and carry out the mini-audit at the Gemba. If the answer conforms, turn the card green. If not, log the deviation on the 3C list (Concern, Cause, Countermeasure). Aim for the green wave.</p>
+  <div class="two"><div class="box"><div class="small muted" id="wv"></div><div class="wave"><b id="wb"></b></div><div class="kam" id="kb"></div></div>
+  <div class="audit"><div class="box" id="ap"></div><div class="box" style="margin-top:12px"><h3>3C list</h3><div id="lg" class="small"></div><button id="kr" style="margin-top:10px">Start a new audit period</button></div></div></div></div>`;
+  const draw=()=>{const g=all.filter(c=>st[c.id]==='g').length;$('#wv').textContent=`Green wave: ${g} of ${all.length} audits passed`;$('#wb').style.width=g/all.length*100+'%';
+    $('#kb').innerHTML=Object.keys(KAM).map(a=>`<div><h4>${a}</h4>${all.filter(c=>c.a===a).map(c=>`<button class="tc ${st[c.id]==='g'?'ok':''} ${sel===c.id?'sel':''}" data-id="${c.id}" aria-label="${esc(c.q)}"><div class="tt">${esc(c.q)}</div><div class="tb"></div></button>`).join('')}</div>`).join('');
+    $('#kb').querySelectorAll('.tc').forEach(b=>b.onclick=()=>{sel=b.dataset.id;draw()});
+    const c=all.find(x=>x.id===sel);
+    $('#ap').innerHTML=c?`<h3>Audit: ${c.a}</h3><p style="font-family:Kalam,cursive;font-size:20px;margin:6px 0 12px">${esc(c.q)}</p><div class="row" style="margin:0"><button class="btn-main" id="ok">Conforms: turn green</button><button id="ng">Deviation found</button></div><div id="ngf"></div>`:`<h3>Select a card</h3><p class="muted small">Red side out means the audit is not done yet, or a deviation was found.</p>`;
+    if(c){$('#ok').onclick=()=>{st[c.id]='g';store.set(modId+':kam',st);sel=null;draw()};
+      $('#ng').onclick=()=>{$('#ngf').innerHTML=`<label class="small muted" style="display:block;margin-top:12px">Concern, cause and countermeasure<input id="ct" placeholder="e.g. Fire exit blocked by pallets; move pallets, mark floor"></label><button id="sv" style="margin-top:8px">Log on 3C and keep red</button>`;
+        $('#sv').onclick=()=>{const t=$('#ct').value.trim()||'Deviation found';log.unshift(c.a+': '+t);store.set(modId+':kam3c',log);st[c.id]='r';store.set(modId+':kam',st);sel=null;draw()}}}
+    $('#lg').innerHTML=log.length?'<ul style="margin:0;padding-left:18px">'+log.slice(0,8).map(l=>`<li>${esc(l)}</li>`).join('')+'</ul>':'<span class="muted">No deviations logged yet.</span>';
+  };
+  $('#kr').onclick=()=>{st={};log=[];store.set(modId+':kam',st);store.set(modId+':kam3c',log);sel=null;draw()};
+  draw();
+}
+
+/* ============================ Quiz ============================ */
+function renderQuiz(app){
+  const Q=M().quiz; let order=Q.map((_,i)=>i).sort(()=>Math.random()-.5),pos=0,score=0,picked=false;
+  const best=store.get(modId+':best',null);
+  app.innerHTML=`<div class="band qz"><h2>${esc(M().name)} knowledge check</h2><p class="muted">${Q.length} questions in a random order${best!=null?` · your best score: ${best}/${Q.length}`:''}</p><div class="topic" id="qb"></div></div>`;
+  const show=()=>{picked=false;const [q,o]=Q[order[pos]];
+    $('#qb').innerHTML=`<span class="part">Question ${pos+1} of ${Q.length} · score ${score}</span><div class="prog"><b style="width:${pos/Q.length*100}%"></b></div><h3 style="font-size:21px;margin-top:14px">${esc(q)}</h3><div class="qopt">${o.map((t,i)=>`<button data-i="${i}">${esc(t)}</button>`).join('')}</div><div id="qx"></div>`;
+    $('#qb').querySelectorAll('.qopt button').forEach(b=>b.onclick=()=>{if(picked)return;picked=true;const [, ,a,ex]=Q[order[pos]];const i=+b.dataset.i;
+      if(i===a){score++;b.classList.add('right')}else{b.classList.add('wrong');$('#qb').querySelector(`[data-i="${a}"]`).classList.add('right')}
+      $('#qx').innerHTML=`<p><b>${i===a?'Correct.':'Not quite.'}</b> ${esc(ex)}</p><button class="btn-main" id="qn">${pos<Q.length-1?'Next question':'See result'}</button>`;
+      $('#qn').onclick=()=>{pos++;pos<Q.length?show():end()}})};
+  const end=()=>{const b=store.get(modId+':best',0);if(score>b)store.set(modId+':best',score);const pct=Math.round(score/Q.length*100);
+    $('#qb').innerHTML=`<h3 style="font-size:26px">You scored ${score} out of ${Q.length} (${pct}%)</h3><p>${pct>=80?'Excellent. You have a strong grasp of the course.':pct>=60?'Good work. Revisit the topics you missed in Learn.':'Keep going: work through the Learn topics and the Flow Lab, then try again.'}</p><div class="row"><button class="btn-main" id="qa">Try again</button><button onclick="location.hash='learn'">Back to Learn</button></div>`;
+    $('#qa').onclick=()=>renderQuiz(app)};
+  show();
+}
+
+/* ============================ Glossary ============================ */
+function renderGlossary(app){
+  const G=M().glossary;
+  app.innerHTML=`<div class="band"><h2>Glossary</h2><label class="small muted" style="display:block;max-width:420px;margin-bottom:16px">Search terms<input id="gs" type="search" placeholder="e.g. lead time, takt, Gemba"></label><div class="gl" id="gl"></div></div>`;
+  const draw=q=>{const f=G.filter(([t,d])=>(t+' '+d).toLowerCase().includes(q.toLowerCase()));$('#gl').innerHTML=f.length?f.map(([t,d])=>`<div><b>${esc(t)}</b><br>${esc(d)}</div>`).join(''):'<p class="muted">No matching terms.</p>'};
+  $('#gs').oninput=e=>draw(e.target.value); draw('');
+}
+
+buildChrome(); route();
+}
+</script>
+</body>
+</html>
